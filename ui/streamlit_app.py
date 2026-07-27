@@ -219,5 +219,73 @@ if analysis:
         file_name="analyzed_keywords.csv",
         mime="text/csv",
     )
+
+    st.subheader("PPC Advisor Agent (RAG + MCP)")
+
+    if st.button("Run PPC Advisor Agent"):
+        with st.spinner("Agent is analyzing with RAG knowledge search via MCP..."):
+            try:
+                response = requests.post(
+                    f"{backend_url}/generate-agent-report",
+                    json=analysis,
+                    timeout=300,
+                )
+                if response.status_code != 200:
+                    raise RuntimeError(response.json().get("detail", response.text))
+                agent_report = response.json()["agent_report"]
+                st.session_state["agent_report"] = agent_report
+                st.success("Agent report generated.")
+            except Exception as exc:
+                st.error(f"Agent report failed: {exc}")
+
+    agent_report = st.session_state.get("agent_report")
+
+    if agent_report:
+        st.markdown("### Agent Summary")
+        st.write(agent_report.get("executive_summary", ""))
+
+        st.markdown("### Recommendations")
+        recs = agent_report.get("recommendations", [])
+        if recs:
+            rec_df = pd.DataFrame(recs)
+            st.dataframe(rec_df, use_container_width=True)
+        else:
+            st.info("No recommendations generated.")
+
+        st.markdown("### Knowledge Sources")
+        sources = set()
+        for rec in recs:
+            for src in rec.get("knowledge_sources", []):
+                sources.add(src)
+        if sources:
+            for src in sorted(sources):
+                st.write(f"- {src}")
+        else:
+            st.info("No knowledge sources referenced.")
+
+        st.markdown("### Limitations")
+        for item in agent_report.get("limitations", []):
+            st.write(f"- {item}")
+
+        st.markdown("### Risks")
+        for item in agent_report.get("risks", []):
+            st.write(f"- {item}")
+
+        st.markdown("### Technical Status")
+        st.code(
+            "Skill: amazon-ppc-analysis\n"
+            "Agent: Amazon PPC Advisor Agent\n"
+            "RAG: Enabled\n"
+            "Vector DB: Chroma\n"
+            "MCP Tool: search_ads_knowledge\n"
+            "Execution Mode: Recommendation Only"
+        )
+
+        st.download_button(
+            label="Download Agent Report JSON",
+            data=json.dumps(agent_report, ensure_ascii=False, indent=2),
+            file_name="agent_report.json",
+            mime="application/json",
+        )
 else:
     st.info("Upload a CSV/XLSX advertising report and click Analyze Report.")

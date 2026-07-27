@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.analyzer import analyze_ad_report
 from app.llm_client import generate_ai_report
+from app.agent_service import run_ppc_advisor_agent
 
 
 app = FastAPI(
@@ -44,5 +45,21 @@ async def generate_report(analysis: dict[str, Any]) -> dict[str, Any]:
     try:
         report = generate_ai_report(analysis)
         return {"ai_report": report}
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=str(exc)) from exc
+
+
+@app.post("/generate-agent-report")
+async def generate_agent_report(analysis: dict[str, Any]) -> dict[str, Any]:
+    if not analysis or "summary" not in analysis:
+        raise HTTPException(
+            status_code=422,
+            detail="Invalid input: analysis data with 'summary' field is required.",
+        )
+    try:
+        report = await run_ppc_advisor_agent(analysis)
+        return {"agent_report": report}
+    except RuntimeError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
     except Exception as exc:
         raise HTTPException(status_code=500, detail=str(exc)) from exc
