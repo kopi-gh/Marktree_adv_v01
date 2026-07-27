@@ -8,3 +8,6 @@ requests
 pydantic
 python-dotenv
 openai
+openai-agents
+chromadb
+mcp
